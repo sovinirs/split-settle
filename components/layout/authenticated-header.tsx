@@ -13,6 +13,12 @@ export function AuthenticatedHeader() {
         </Link>
         <div className="flex items-center gap-2 sm:gap-3">
           <Link
+            href="/saved-card"
+            className="text-sm text-muted-foreground hover:text-foreground"
+          >
+            Saved card
+          </Link>
+          <Link
             href="/"
             className="text-sm text-muted-foreground hover:text-foreground"
           >
