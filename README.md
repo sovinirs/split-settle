@@ -21,7 +21,8 @@ Open [http://localhost:3000](http://localhost:3000). Unauthenticated users hitti
 | Auth UI shell | `components/layout/marketing-shell.tsx`, `app/auth/layout.tsx` |
 | Auth forms | `components/login-form.tsx`, `sign-up-form.tsx`, `forgot-password-form.tsx`, `update-password-form.tsx` |
 | Signed-in shell | `components/layout/authenticated-header.tsx`, `app/(app)/layout.tsx` |
-| Dashboard placeholder | `app/(app)/dashboard/page.tsx` |
+| Dashboard (Splitwise friends + balances) | `app/(app)/dashboard/page.tsx` |
+| Splitwise OAuth + API | `app/api/splitwise/*`, `lib/splitwise/*` |
 | Supabase clients | `lib/supabase/client.ts`, `server.ts`, `proxy.ts` |
 | UI primitives | `components/ui/` |
 
@@ -32,3 +33,15 @@ Reusable pieces you can extend: `components/ui/*`, `theme-switcher.tsx`, `env-va
 Configure **redirect URLs** in the dashboard for your local URL (e.g. `http://localhost:3000/auth/confirm`, `http://localhost:3000/auth/update-password`, `http://localhost:3000/dashboard`).
 
 Email confirmation uses `app/auth/confirm/route.ts` and defaults to redirecting to `/dashboard`.
+
+## Splitwise
+
+1. **Apply the migration** so `splitwise_credentials` exists: run SQL from `supabase/migrations/20260407000000_splitwise_credentials.sql` in the Supabase SQL editor, or use your usual migration workflow.
+2. In the [Splitwise apps](https://secure.splitwise.com/apps) portal, create an app and set the **callback URL** to exactly  
+   `{your NEXT_PUBLIC_APP_URL}/api/splitwise/callback`  
+   (e.g. `http://localhost:3000/api/splitwise/callback` for local dev).
+3. Set `SPLITWISE_CONSUMER_KEY`, `SPLITWISE_CONSUMER_SECRET`, and `NEXT_PUBLIC_APP_URL` in `.env.local` (see `.env.example`).
+
+After sign-in, open **Dashboard** → **Connect Splitwise**. The app stores each user’s OAuth access token in `splitwise_credentials` (server-side only) and loads friends plus total “owed to you” / “you owe” from the Splitwise API.
+
+**Security:** If consumer keys or tokens were ever pasted in chat or committed, rotate them in the Splitwise portal and update env vars. The static “API key” from the portal is not used for per-user OAuth; each user authorizes via OAuth and gets their own bearer token.

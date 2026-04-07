@@ -1,3 +1,5 @@
+import { DisconnectSplitwiseButton } from "@/components/splitwise/disconnect-splitwise-button";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -5,41 +7,343 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  fetchSplitwiseCurrentUser,
+  fetchSplitwiseFriends,
+  type SplitwiseFriend,
+} from "@/lib/splitwise/api";
+import {
+  formatMoney,
+  friendDisplayName,
+  primaryBalanceLine,
+  totalsByCurrency,
+} from "@/lib/splitwise/balances";
+import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { redirect } from "next/navigation";
 
-export default function DashboardPage() {
+type PageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+function balanceLabel(amount: number): string {
+  if (amount > 0) return "owes you";
+  if (amount < 0) return "you owe";
+  return "settled";
+}
+
+function friendHasNonZeroBalance(f: SplitwiseFriend): boolean {
+  for (const b of f.balance ?? []) {
+    const raw = parseFloat(String(b.amount));
+    if (!Number.isNaN(raw) && raw !== 0) return true;
+  }
+  return false;
+}
+
+/** Primary balance amount for sorting (preferred / first currency line). */
+function primaryAmountForSort(
+  f: SplitwiseFriend,
+  defaultCurrency: string,
+): number {
+  const line = primaryBalanceLine(f, defaultCurrency);
+  return line?.amount ?? 0;
+}
+
+/**
+ * Friends who owe you first, largest debt to you first; then friends you owe,
+ * largest amount you owe first; then zero in display currency.
+ */
+function compareFriendsByOwedToUserFirst(
+  a: SplitwiseFriend,
+  b: SplitwiseFriend,
+  defaultCurrency: string,
+): number {
+  const amtA = primaryAmountForSort(a, defaultCurrency);
+  const amtB = primaryAmountForSort(b, defaultCurrency);
+
+  const aOwesYou = amtA > 0;
+  const bOwesYou = amtB > 0;
+  if (aOwesYou && !bOwesYou) return -1;
+  if (!aOwesYou && bOwesYou) return 1;
+  if (aOwesYou && bOwesYou) return amtB - amtA;
+
+  const aYouOwe = amtA < 0;
+  const bYouOwe = amtB < 0;
+  if (aYouOwe && bYouOwe) return amtA - amtB;
+  if (aYouOwe && !bYouOwe) return 1;
+  if (!aYouOwe && bYouOwe) return -1;
+  return 0;
+}
+
+export default async function DashboardPage({ searchParams }: PageProps) {
+  const sp = await searchParams;
+  const splitwiseFlag = sp.splitwise;
+  const splitwiseError =
+    typeof sp.splitwise_error === "string" ? sp.splitwise_error : null;
+  const justConnected =
+    splitwiseFlag === "connected" ||
+    (Array.isArray(splitwiseFlag) && splitwiseFlag.includes("connected"));
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/auth/login");
+  }
+
+  const { data: cred } = await supabase
+    .from("splitwise_credentials")
+    .select("access_token")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  let friends: SplitwiseFriend[] = [];
+  let defaultCurrency = "USD";
+  let totals: ReturnType<typeof totalsByCurrency> = [];
+  let loadError: string | null = null;
+
+  if (cred?.access_token) {
+    try {
+      const [{ user: swUser }, { friends: list }] = await Promise.all([
+        fetchSplitwiseCurrentUser(cred.access_token),
+        fetchSplitwiseFriends(cred.access_token),
+      ]);
+      defaultCurrency = swUser.default_currency || "USD";
+      friends = list ?? [];
+      totals = totalsByCurrency(friends);
+    } catch (e) {
+      loadError = e instanceof Error ? e.message : "Could not load Splitwise.";
+    }
+  }
+
+  const primaryTotals =
+    totals.find((t) => t.currency === defaultCurrency) ?? totals[0];
+
+  const friendsWithBalances = friends
+    .filter(friendHasNonZeroBalance)
+    .sort((a, b) => compareFriendsByOwedToUserFirst(a, b, defaultCurrency));
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
           Dashboard
         </h1>
         <p className="mt-2 text-sm text-muted-foreground md:text-base">
-          You’re signed in. Build your product features here.
+          Connect Splitwise to see friends and how much you owe vs. are owed.
         </p>
       </div>
-      <Card className="rounded-2xl border-border/80">
-        <CardHeader>
-          <CardTitle className="text-lg">Starter</CardTitle>
-          <CardDescription>
-            This page is intentionally minimal. Add routes under{" "}
-            <code className="rounded bg-muted px-1 text-xs">app/(app)/</code>{" "}
-            and shared UI under{" "}
-            <code className="rounded bg-muted px-1 text-xs">components/</code>.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
-          Auth forms live in{" "}
-          <code className="rounded bg-muted px-1 text-xs">components/</code>{" "}
-          (e.g. <code className="rounded bg-muted px-1 text-xs">login-form</code>
-          ). The marketing site is{" "}
-          <code className="rounded bg-muted px-1 text-xs">app/page.tsx</code>{" "}
-          and{" "}
-          <code className="rounded bg-muted px-1 text-xs">
-            components/marketing/
-          </code>
-          .
-        </CardContent>
-      </Card>
+
+      {justConnected ? (
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-100">
+          Splitwise connected. Your friends and balances are below.
+        </p>
+      ) : null}
+
+      {splitwiseError ? (
+        <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          Splitwise: {splitwiseError}
+        </p>
+      ) : null}
+
+      {!cred?.access_token ? (
+        <Card className="rounded-2xl border-border/80">
+          <CardHeader>
+            <CardTitle className="text-lg">Connect Splitwise</CardTitle>
+            <CardDescription>
+              Sign in with Splitwise (OAuth). We only store your access token
+              for your account to call the Splitwise API — never share your
+              consumer secret in the browser.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Button asChild className="rounded-xl">
+              <Link href="/api/splitwise/connect">Connect Splitwise</Link>
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Configure{" "}
+              <code className="rounded bg-muted px-1">SPLITWISE_*</code> env
+              vars and run the Supabase migration for{" "}
+              <code className="rounded bg-muted px-1">
+                splitwise_credentials
+              </code>
+              .
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {cred?.access_token && loadError ? (
+        <Card className="rounded-2xl border-destructive/30">
+          <CardHeader>
+            <CardTitle className="text-lg">Splitwise data</CardTitle>
+            <CardDescription>{loadError}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <Button asChild variant="secondary" className="rounded-xl">
+              <Link href="/api/splitwise/connect">Reconnect</Link>
+            </Button>
+            <DisconnectSplitwiseButton />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {cred?.access_token && !loadError ? (
+        <>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold">Balances</h2>
+              <p className="text-sm text-muted-foreground">
+                Across all friends (per currency). Positive = others owe you.
+              </p>
+            </div>
+            <DisconnectSplitwiseButton />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            {primaryTotals ? (
+              <>
+                <Card className="rounded-2xl border-border/80">
+                  <CardHeader className="pb-2">
+                    <CardDescription>Total owed to you</CardDescription>
+                    <CardTitle
+                      className={cn(
+                        "text-2xl tabular-nums",
+                        primaryTotals.owedToYou > 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {formatMoney(
+                        primaryTotals.owedToYou,
+                        primaryTotals.currency,
+                      )}
+                    </CardTitle>
+                  </CardHeader>
+                </Card>
+                <Card className="rounded-2xl border-border/80">
+                  <CardHeader className="pb-2">
+                    <CardDescription>Total you owe</CardDescription>
+                    <CardTitle
+                      className={cn(
+                        "text-2xl tabular-nums",
+                        primaryTotals.youOwe > 0
+                          ? "text-red-600 dark:text-red-400"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {formatMoney(
+                        primaryTotals.youOwe,
+                        primaryTotals.currency,
+                      )}
+                    </CardTitle>
+                  </CardHeader>
+                </Card>
+              </>
+            ) : (
+              <Card className="rounded-2xl border-dashed sm:col-span-2">
+                <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                  No friend balances returned (empty friends list or all
+                  settled).
+                </CardContent>
+              </Card>
+            )}
+          </div>
+
+          {totals.length > 1 ? (
+            <ul className="text-xs text-muted-foreground">
+              {totals
+                .filter((t) => t.currency !== primaryTotals?.currency)
+                .map((t) => (
+                  <li key={t.currency}>
+                    {t.currency}: owed to you{" "}
+                    <span
+                      className={
+                        t.owedToYou > 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : ""
+                      }
+                    >
+                      {formatMoney(t.owedToYou, t.currency)}
+                    </span>
+                    , you owe{" "}
+                    <span
+                      className={
+                        t.youOwe > 0 ? "text-red-600 dark:text-red-400" : ""
+                      }
+                    >
+                      {formatMoney(t.youOwe, t.currency)}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          ) : null}
+
+          <div>
+            <h2 className="mb-3 text-lg font-semibold">
+              Friends with balances
+            </h2>
+            {friends.length === 0 ? (
+              <Card className="rounded-2xl border-dashed">
+                <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                  No friends in Splitwise yet.
+                </CardContent>
+              </Card>
+            ) : friendsWithBalances.length === 0 ? (
+              <Card className="rounded-2xl border-dashed">
+                <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                  No open balances — you&apos;re all settled with your friends.
+                </CardContent>
+              </Card>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {friendsWithBalances.map((f) => {
+                  const line = primaryBalanceLine(f, defaultCurrency);
+                  const name = friendDisplayName(f);
+                  return (
+                    <li key={f.id}>
+                      <Card className="rounded-2xl border-border/80">
+                        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+                          <span className="font-medium">{name}</span>
+                          {line ? (
+                            <span
+                              className={cn(
+                                "text-right text-sm tabular-nums",
+                                line.amount > 0 &&
+                                  "text-emerald-600 dark:text-emerald-400",
+                                line.amount < 0 &&
+                                  "text-red-600 dark:text-red-400",
+                                line.amount === 0 && "text-muted-foreground",
+                              )}
+                            >
+                              <span className="opacity-90">
+                                {balanceLabel(line.amount)}{" "}
+                              </span>
+                              <span className="font-semibold">
+                                {formatMoney(
+                                  Math.abs(line.amount),
+                                  line.currency,
+                                )}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">
+                              Balance in other currency
+                            </span>
+                          )}
+                        </CardContent>
+                      </Card>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }
