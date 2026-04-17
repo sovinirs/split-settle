@@ -1,6 +1,4 @@
-import {
-  exchangeAuthorizationCode,
-} from "@/lib/splitwise/api";
+import { exchangeAuthorizationCode } from "@/lib/splitwise/api";
 import { appOrigin, splitwiseCallbackUrl } from "@/lib/splitwise/config";
 import { createRouteClient } from "@/lib/supabase/route";
 import { cookies } from "next/headers";
@@ -13,14 +11,11 @@ export async function GET(request: NextRequest) {
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   const err = url.searchParams.get("error");
-  const base = appOrigin();
+  const base = process.env.NEXT_PUBLIC_APP_URL;
 
   if (err) {
     return NextResponse.redirect(
-      new URL(
-        `/dashboard?splitwise_error=${encodeURIComponent(err)}`,
-        base,
-      ),
+      new URL(`/dashboard?splitwise_error=${encodeURIComponent(err)}`, base),
     );
   }
 

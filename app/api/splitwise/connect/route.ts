@@ -14,12 +14,13 @@ const STATE_COOKIE = "sw_oauth_state";
 
 export async function GET() {
   const supabase = await createRouteClient();
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.redirect(new URL("/auth/login", appOrigin()));
+    return NextResponse.redirect(new URL("/auth/login", baseUrl));
   }
 
   try {
