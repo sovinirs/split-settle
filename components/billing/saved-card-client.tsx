@@ -159,19 +159,19 @@ export function SavedCardClient({
       </div>
 
       {bannerOk ? (
-        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-100">
+        <p className="rounded-md border-2 border-border bg-[hsl(var(--accent))] px-4 py-3 text-sm font-semibold text-[hsl(var(--accent-foreground))] shadow-[4px_4px_0_0_hsl(var(--border))]">
           Card saved successfully.
         </p>
       ) : null}
 
       {bannerError ? (
-        <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+        <p className="rounded-md border-2 border-border bg-[hsl(var(--destructive))] px-4 py-3 text-sm font-semibold text-[hsl(var(--destructive-foreground))] shadow-[4px_4px_0_0_hsl(var(--border))]">
           {bannerError}
         </p>
       ) : null}
 
       {!stripePromise ? (
-        <Card className="rounded-2xl border-border/80">
+        <Card className="rounded-md border-border">
           <CardHeader>
             <CardTitle className="text-lg">Stripe not configured</CardTitle>
             <CardDescription>
@@ -186,7 +186,7 @@ export function SavedCardClient({
           </CardHeader>
         </Card>
       ) : (
-        <Card className="rounded-2xl border-border/80">
+        <Card className="rounded-md border-border">
           <CardHeader>
             <CardTitle className="text-lg">Payment method</CardTitle>
             <CardDescription>
@@ -205,7 +205,7 @@ export function SavedCardClient({
             {!clientSecret ? (
               <Button
                 type="button"
-                className="rounded-xl"
+                className="rounded-md"
                 onClick={startSetup}
               >
                 {initialCard?.last4 ? "Replace card" : "Add card"}

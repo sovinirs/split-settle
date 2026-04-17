@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
-import { ThemeProvider } from "next-themes";
+import { Space_Grotesk } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 
 const defaultUrl = process.env.VERCEL_URL
@@ -9,13 +9,13 @@ const defaultUrl = process.env.VERCEL_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
-  title: "Split Settle · Settle shared expenses instantly",
+  title: "Split Settle · Splitwise balances + saved card",
   description:
-    "Split Settle helps groups repay shared expenses using saved cards—built for trips, dinners, and shared bookings.",
+    "Split Settle connects to Splitwise to show balances and lets you save a card with Stripe for future collection flows.",
 };
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-sans",
   display: "swap",
   subsets: ["latin"],
 });
@@ -26,16 +26,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.className} antialiased`}>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
-          {children}
-        </ThemeProvider>
+    <html lang="en">
+      <body className={`${spaceGrotesk.className} antialiased`}>
+        {children}
+        <Toaster
+          position="bottom-center"
+          toastOptions={{
+            className:
+              "border-2 border-border bg-background text-foreground shadow-[6px_6px_0_0_hsl(var(--border))] rounded-md",
+          }}
+        />
       </body>
     </html>
   );

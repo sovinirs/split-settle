@@ -22,11 +22,11 @@ export function MarketingShell({
 
   return (
     <div className="min-h-svh bg-[hsl(var(--background))]">
-      <header className="sticky top-0 z-40 hidden border-b border-border/60 bg-background/80 backdrop-blur-md md:block">
+      <header className="sticky top-0 z-40 hidden border-b-2 border-border bg-background md:block">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
           <Link
             href={homeHref}
-            className="text-lg font-semibold tracking-tight text-foreground"
+            className="text-lg font-black tracking-tight text-foreground"
           >
             Split Settle
           </Link>
@@ -35,7 +35,7 @@ export function MarketingShell({
               <Link
                 key={href}
                 href={href}
-                className="rounded-full px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="rounded-md border-2 border-transparent px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:border-border hover:bg-secondary"
               >
                 {label}
               </Link>
@@ -44,13 +44,13 @@ export function MarketingShell({
         </div>
       </header>
 
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-border/60 bg-background/90 px-4 py-3 backdrop-blur-md md:hidden">
-        <Link href={homeHref} className="text-base font-semibold">
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b-2 border-border bg-background px-4 py-3 md:hidden">
+        <Link href={homeHref} className="text-base font-black">
           Split Settle
         </Link>
         <button
           type="button"
-          className="rounded-full p-2.5 text-muted-foreground hover:bg-muted"
+          className="rounded-md border-2 border-border bg-background p-2.5 text-foreground shadow-[3px_3px_0_0_hsl(var(--border))] active:translate-x-[1px] active:translate-y-[1px]"
           aria-label={open ? "Close menu" : "Open menu"}
           onClick={() => setOpen((o) => !o)}
         >
@@ -59,14 +59,14 @@ export function MarketingShell({
       </header>
 
       {open ? (
-        <div className="fixed inset-0 z-30 bg-background/95 px-4 pt-16 md:hidden">
+        <div className="fixed inset-0 z-30 bg-background px-4 pt-16 md:hidden">
           <nav className="flex flex-col gap-2">
             {nav.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}
                 href={href}
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-3 rounded-2xl px-4 py-4 text-base font-medium hover:bg-muted"
+                className="flex items-center gap-3 rounded-md border-2 border-border bg-card px-4 py-4 text-base font-semibold shadow-[4px_4px_0_0_hsl(var(--border))] active:translate-x-[1px] active:translate-y-[1px]"
               >
                 <Icon className="size-5 opacity-80" />
                 {label}
@@ -80,13 +80,13 @@ export function MarketingShell({
         {children}
       </main>
 
-      <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border/60 bg-background/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-lg md:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 border-t-2 border-border bg-background pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 md:hidden">
         <div className="mx-auto flex max-w-lg justify-around px-2">
           {nav.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
-              className="flex min-w-[4.5rem] flex-col items-center gap-1 rounded-xl px-3 py-2 text-[11px] font-medium text-muted-foreground"
+              className="flex min-w-[4.5rem] flex-col items-center gap-1 rounded-md px-3 py-2 text-[11px] font-semibold text-foreground"
             >
               <Icon className="size-6" />
               {label}

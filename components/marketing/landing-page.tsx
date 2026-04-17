@@ -20,42 +20,42 @@ import Link from "next/link";
 import { useState } from "react";
 
 const steps = [
-  "Import or create an expense",
-  "Group members save a card",
-  "Tap Settle Now",
-  "Charges are collected",
-  "Payout is marked pending",
+  "Create an account (Supabase auth)",
+  "Connect Splitwise (OAuth) to load friends + balances",
+  "Review totals across currencies",
+  "Save a card with Stripe SetupIntent (no charge)",
+  "Keep a payment method ready for future settlements",
 ];
 
 const why = [
-  "No chasing friends for money",
-  "Put your split on a credit card",
-  "Built for dinners, trips, and Airbnb-style bookings",
+  "See who owes you vs. what you owe, fast",
+  "Keep a card on file for quick collection flows",
+  "Built for shared trips, dinners, and group bookings",
 ];
 
 const faqs = [
   {
-    q: "Is this production-ready payouts?",
-    a: "No. This weekend MVP collects cards with Stripe and marks payouts as pending. There is no automated bank payout to the payer yet.",
+    q: "What does Split Settle do today?",
+    a: "Today you can sign in, connect Splitwise to view balances, and save a card using Stripe SetupIntents. The app stores your Splitwise OAuth token server-side and your saved card metadata in Supabase.",
   },
   {
     q: "Do you support Splitwise OAuth?",
-    a: "Not in this beta. You can create or import-style expenses inside Split Settle for the demo.",
+    a: "Yes. After signing in, connect Splitwise from the Dashboard. The app stores your per-user access token in Supabase and calls the Splitwise API to load friends and balances.",
   },
   {
-    q: "What fees apply?",
-    a: "Each debtor pays their share plus a processing fee (2.9% + $0.30 per charge in this demo).",
+    q: "Does saving a card charge me?",
+    a: "No. Saving a card uses a Stripe SetupIntent, which stores a payment method for later without charging.",
   },
   {
-    q: "Who can press Settle Now?",
-    a: "Only the payer on an expense. Everyone who owes must have a saved card before settlement runs.",
+    q: "Do you run automated settlements yet?",
+    a: "Not yet. The codebase includes the foundation (Splitwise balances + saved payment method). The next step is creating PaymentIntents server-side to collect payments using the saved `payment_method` id.",
   },
 ];
 
 export function LandingPage({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState(false);
-  const appHref = signedIn ? "/dashboard" : "/auth/login";
-  const demoHref = signedIn ? "/dashboard" : "/auth/login";
+  const primaryHref = signedIn ? "/dashboard" : "/auth/sign-up";
+  const secondaryHref = signedIn ? "/saved-card" : "/auth/login";
 
   return (
     <div className="min-h-svh bg-[hsl(var(--background))] text-foreground">
@@ -86,13 +86,13 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
             >
               FAQ
             </a>
-            <Button asChild size="sm" className="rounded-full px-5">
-              <Link href={appHref}>Try the beta</Link>
+            <Button asChild size="sm" className="rounded-md px-5">
+              <Link href={primaryHref}>{signedIn ? "Open dashboard" : "Get started"}</Link>
             </Button>
           </nav>
           <button
             type="button"
-            className="rounded-full p-2.5 text-muted-foreground hover:bg-muted md:hidden"
+            className="rounded-md p-2.5 text-muted-foreground hover:bg-muted md:hidden"
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((o) => !o)}
           >
@@ -124,8 +124,8 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
                 FAQ
               </a>
               <Button asChild className="mt-2 h-12 rounded-xl">
-                <Link href={appHref} onClick={() => setOpen(false)}>
-                  Try the beta
+                <Link href={primaryHref} onClick={() => setOpen(false)}>
+                  {signedIn ? "Open dashboard" : "Get started"}
                 </Link>
               </Button>
             </div>
@@ -139,24 +139,23 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
             <div className="space-y-6">
               <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-primary">
                 <Sparkles className="size-3.5" />
-                Beta · Mobile-first
+                Live app · Splitwise + Stripe
               </p>
               <h1 className="text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.25rem]">
-                Settle shared expenses instantly
+                Know what you owe, and be ready to pay
               </h1>
               <p className="max-w-xl text-lg text-muted-foreground sm:text-xl">
-                Split Settle helps groups repay shared expenses using saved
-                cards, so the person who paid doesn’t have to chase everyone
-                down.
+                Split Settle connects to Splitwise to show balances and lets you
+                save a card with Stripe for future collection flows.
               </p>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <Button
                   asChild
                   size="lg"
-                  className="h-14 rounded-2xl px-8 text-base font-semibold shadow-lg shadow-primary/15"
+                  className="h-14 rounded-md px-8 text-base font-semibold"
                 >
-                  <Link href={appHref}>
-                    Try the beta
+                  <Link href={primaryHref}>
+                    {signedIn ? "Open dashboard" : "Create account"}
                     <ArrowRight className="size-4" />
                   </Link>
                 </Button>
@@ -164,50 +163,56 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
                   asChild
                   variant="outline"
                   size="lg"
-                  className="h-14 rounded-2xl border-border/80 px-8 text-base"
+                  className="h-14 rounded-md border-border/80 px-8 text-base"
                 >
-                  <Link href={demoHref}>View demo expense</Link>
+                  <Link href={secondaryHref}>
+                    {signedIn ? "Saved card" : "Sign in"}
+                  </Link>
                 </Button>
               </div>
             </div>
 
-            <Card className="overflow-hidden rounded-3xl border-border/70 shadow-xl shadow-primary/5">
+            <Card className="overflow-hidden rounded-lg border-border/70">
               <CardHeader className="border-b border-border/60 bg-muted/30 pb-4">
                 <div className="flex items-center justify-between gap-2">
                   <CardTitle className="text-base font-semibold">
-                    Demo preview
+                    What you get
                   </CardTitle>
-                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
-                    Ready to settle
+                  <span className="rounded-md border-2 border-border bg-[hsl(var(--secondary))] px-2.5 py-0.5 text-xs font-black text-[hsl(var(--secondary-foreground))] shadow-[2px_2px_0_0_hsl(var(--border))]">
+                    Splitwise-ready
                   </span>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4 p-5 sm:p-6">
                 <div>
                   <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Expense
+                    Dashboard
                   </p>
-                  <p className="text-lg font-semibold">Miami Airbnb</p>
+                  <p className="text-lg font-semibold">Balances at a glance</p>
                   <p className="text-sm text-muted-foreground">
-                    $800.00 · You paid
+                    Totals + friends with open balances
                   </p>
                 </div>
-                <div className="space-y-2 rounded-2xl bg-muted/40 p-4">
-                  {["Sam", "Taylor", "Jordan"].map((name) => (
+                <div className="space-y-2 rounded-md bg-muted/40 p-4">
+                  {[
+                    { name: "Sam", detail: "owes you $42.50" },
+                    { name: "Taylor", detail: "you owe $18.00" },
+                    { name: "Jordan", detail: "settled" },
+                  ].map((row) => (
                     <div
-                      key={name}
+                      key={row.name}
                       className="flex items-center justify-between text-sm"
                     >
-                      <span>{name}</span>
+                      <span>{row.name}</span>
                       <span className="tabular-nums text-muted-foreground">
-                        $200 + fee
+                        {row.detail}
                       </span>
                     </div>
                   ))}
                 </div>
-                <div className="flex items-center gap-2 rounded-2xl border border-dashed border-primary/25 bg-primary/5 px-4 py-3 text-sm text-primary">
+                <div className="flex items-center gap-2 rounded-md border-2 border-dashed border-border bg-primary/10 px-4 py-3 text-sm text-foreground">
                   <Wallet className="size-4 shrink-0" />
-                  <span className="font-medium">Settle Now · Cards on file</span>
+                  <span className="font-medium">Saved card · Stripe SetupIntent</span>
                 </div>
               </CardContent>
             </Card>
@@ -228,7 +233,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
             <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {steps.map((text, i) => (
                 <li key={text}>
-                  <div className="flex h-full flex-col rounded-2xl border border-border/70 bg-background p-5 shadow-sm">
+                  <div className="flex h-full flex-col rounded-md border-2 border-border bg-background p-5">
                     <span className="mb-3 flex size-9 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
                       {i + 1}
                     </span>
@@ -249,7 +254,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
               {why.map((item) => (
                 <li
                   key={item}
-                  className="flex gap-3 rounded-2xl border border-border/70 bg-card p-5 shadow-sm"
+                  className="flex gap-3 rounded-md border-2 border-border bg-card p-5"
                 >
                   <Check className="mt-0.5 size-5 shrink-0 text-primary" />
                   <span className="text-sm font-medium leading-relaxed sm:text-base">
@@ -273,7 +278,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
               {faqs.map((f) => (
                 <details
                   key={f.q}
-                  className="group rounded-2xl border border-border/70 bg-background px-5 py-4 shadow-sm"
+                  className="group rounded-md border-2 border-border bg-background px-5 py-4"
                 >
                   <summary
                     className={cn(
@@ -299,30 +304,34 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
 
         <section className="pb-20 pt-4 sm:pb-28">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <Card className="rounded-3xl border-primary/20 bg-gradient-to-br from-primary/10 via-background to-background p-8 sm:p-10">
+            <Card className="rounded-lg border-2 border-border bg-secondary p-8 sm:p-10">
               <div className="mx-auto max-w-xl text-center">
                 <h2 className="text-2xl font-semibold sm:text-3xl">
-                  Ready to try Split Settle?
+                  Ready to connect your Splitwise?
                 </h2>
                 <p className="mt-3 text-muted-foreground">
-                  Sign in, save a card, and run a test settlement in Stripe
-                  test mode.
+                  Sign in, connect Splitwise, and save a card for future
+                  collection flows.
                 </p>
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
                   <Button
                     asChild
                     size="lg"
-                    className="h-14 rounded-2xl px-10 text-base font-semibold"
+                    className="h-14 rounded-md px-10 text-base font-semibold"
                   >
-                    <Link href={appHref}>Try the beta</Link>
+                    <Link href={primaryHref}>
+                      {signedIn ? "Open dashboard" : "Create account"}
+                    </Link>
                   </Button>
                   <Button
                     asChild
                     variant="outline"
                     size="lg"
-                    className="h-14 rounded-2xl px-10 text-base"
+                    className="h-14 rounded-md px-10 text-base"
                   >
-                    <Link href="/auth/sign-up">Create account</Link>
+                    <Link href={secondaryHref}>
+                      {signedIn ? "Saved card" : "Sign in"}
+                    </Link>
                   </Button>
                 </div>
               </div>
@@ -336,7 +345,7 @@ export function LandingPage({ signedIn }: { signedIn: boolean }) {
           <div>
             <p className="font-semibold">Split Settle</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Settlement layer for shared expenses · Beta
+              Splitwise balances + saved card (Stripe)
             </p>
           </div>
           <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">

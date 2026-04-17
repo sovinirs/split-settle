@@ -18,6 +18,7 @@ import {
   primaryBalanceLine,
   totalsByCurrency,
 } from "@/lib/splitwise/balances";
+import { FriendSettlementActions } from "@/components/settlements/friend-settlement-actions";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -138,19 +139,19 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       </div>
 
       {justConnected ? (
-        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-100">
+        <p className="rounded-md border-2 border-border bg-[hsl(var(--accent))] px-4 py-3 text-sm font-semibold text-[hsl(var(--accent-foreground))] shadow-[4px_4px_0_0_hsl(var(--border))]">
           Splitwise connected. Your friends and balances are below.
         </p>
       ) : null}
 
       {splitwiseError ? (
-        <p className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+        <p className="rounded-md border-2 border-border bg-[hsl(var(--destructive))] px-4 py-3 text-sm font-semibold text-[hsl(var(--destructive-foreground))] shadow-[4px_4px_0_0_hsl(var(--border))]">
           Splitwise: {splitwiseError}
         </p>
       ) : null}
 
       {!cred?.access_token ? (
-        <Card className="rounded-2xl border-border/80">
+        <Card className="rounded-md border-border">
           <CardHeader>
             <CardTitle className="text-lg">Connect Splitwise</CardTitle>
             <CardDescription>
@@ -160,7 +161,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Button asChild className="rounded-xl">
+            <Button asChild className="rounded-md">
               <Link href="/api/splitwise/connect">Connect Splitwise</Link>
             </Button>
             <p className="text-xs text-muted-foreground">
@@ -177,13 +178,13 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       ) : null}
 
       {cred?.access_token && loadError ? (
-        <Card className="rounded-2xl border-destructive/30">
+        <Card className="rounded-md border-border">
           <CardHeader>
             <CardTitle className="text-lg">Splitwise data</CardTitle>
             <CardDescription>{loadError}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            <Button asChild variant="secondary" className="rounded-xl">
+            <Button asChild variant="secondary" className="rounded-md">
               <Link href="/api/splitwise/connect">Reconnect</Link>
             </Button>
             <DisconnectSplitwiseButton />
@@ -212,9 +213,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
                     <CardTitle
                       className={cn(
                         "text-2xl tabular-nums",
-                        primaryTotals.owedToYou > 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-muted-foreground",
+                        primaryTotals.owedToYou > 0 ? "text-foreground" : "text-muted-foreground",
                       )}
                     >
                       {formatMoney(
@@ -224,15 +223,13 @@ export default async function DashboardPage({ searchParams }: PageProps) {
                     </CardTitle>
                   </CardHeader>
                 </Card>
-                <Card className="rounded-2xl border-border/80">
+                <Card className="rounded-md border-border">
                   <CardHeader className="pb-2">
                     <CardDescription>Total you owe</CardDescription>
                     <CardTitle
                       className={cn(
                         "text-2xl tabular-nums",
-                        primaryTotals.youOwe > 0
-                          ? "text-red-600 dark:text-red-400"
-                          : "text-muted-foreground",
+                        primaryTotals.youOwe > 0 ? "text-foreground" : "text-muted-foreground",
                       )}
                     >
                       {formatMoney(
@@ -262,9 +259,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
                     {t.currency}: owed to you{" "}
                     <span
                       className={
-                        t.owedToYou > 0
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : ""
+                        t.owedToYou > 0 ? "font-semibold text-foreground" : ""
                       }
                     >
                       {formatMoney(t.owedToYou, t.currency)}
@@ -272,7 +267,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
                     , you owe{" "}
                     <span
                       className={
-                        t.youOwe > 0 ? "text-red-600 dark:text-red-400" : ""
+                        t.youOwe > 0 ? "font-semibold text-foreground" : ""
                       }
                     >
                       {formatMoney(t.youOwe, t.currency)}
@@ -305,30 +300,35 @@ export default async function DashboardPage({ searchParams }: PageProps) {
                   const name = friendDisplayName(f);
                   return (
                     <li key={f.id}>
-                      <Card className="rounded-2xl border-border/80">
+                      <Card className="rounded-md border-border">
                         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
                           <span className="font-medium">{name}</span>
                           {line ? (
-                            <span
-                              className={cn(
-                                "text-right text-sm tabular-nums",
-                                line.amount > 0 &&
-                                  "text-emerald-600 dark:text-emerald-400",
-                                line.amount < 0 &&
-                                  "text-red-600 dark:text-red-400",
-                                line.amount === 0 && "text-muted-foreground",
-                              )}
-                            >
-                              <span className="opacity-90">
-                                {balanceLabel(line.amount)}{" "}
-                              </span>
-                              <span className="font-semibold">
-                                {formatMoney(
-                                  Math.abs(line.amount),
-                                  line.currency,
+                            <div className="flex w-full flex-col items-start gap-3 sm:w-auto sm:flex-row sm:items-center">
+                              <span
+                                className={cn(
+                                  "text-left text-sm tabular-nums sm:text-right",
+                                  line.amount !== 0 && "text-foreground",
+                                  line.amount === 0 && "text-muted-foreground",
                                 )}
+                              >
+                                <span className="opacity-90">
+                                  {balanceLabel(line.amount)}{" "}
+                                </span>
+                                <span className="font-semibold">
+                                  {formatMoney(
+                                    Math.abs(line.amount),
+                                    line.currency,
+                                  )}
+                                </span>
                               </span>
-                            </span>
+                              <FriendSettlementActions
+                                friendId={f.id}
+                                friendName={name}
+                                currency={line.currency}
+                                amount={line.amount}
+                              />
+                            </div>
                           ) : (
                             <span className="text-sm text-muted-foreground">
                               Balance in other currency
