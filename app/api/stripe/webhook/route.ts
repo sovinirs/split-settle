@@ -7,7 +7,8 @@ import type Stripe from "stripe";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  // Trim: a trailing newline in .env breaks signature verification.
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
   if (!webhookSecret) {
     return NextResponse.json(
       { error: "Missing STRIPE_WEBHOOK_SECRET." },
