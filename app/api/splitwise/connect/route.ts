@@ -1,5 +1,4 @@
 import {
-  appOrigin,
   getSplitwiseConsumerKey,
   getSplitwiseConsumerSecret,
   getSplitwiseOAuthAuthorizeUrl,

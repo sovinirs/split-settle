@@ -28,6 +28,7 @@ function useSettlementStatus(settlementId: string | null, enabled: boolean) {
   const [status, setStatus] = useState<string | null>(null);
   const [details, setDetails] = useState<{
     status: string;
+    payout_status?: string;
     total_charged: number;
     payout_amount: number;
     base_amount: number;
@@ -45,6 +46,7 @@ function useSettlementStatus(settlementId: string | null, enabled: boolean) {
         const res = await fetch(`/api/settlements/${settlementId}`, { cache: "no-store" });
         const data = (await res.json()) as {
           status: string;
+          payout_status?: string;
           total_charged: number;
           payout_amount: number;
           base_amount: number;
@@ -56,7 +58,11 @@ function useSettlementStatus(settlementId: string | null, enabled: boolean) {
         if (cancelled) return;
         setStatus(data.status ?? null);
         setDetails(data);
-        if (data.status === "payment_succeeded" || data.status === "payment_failed") {
+        if (
+          data.status === "completed" ||
+          data.status === "payment_succeeded" ||
+          data.status === "payment_failed"
+        ) {
           return;
         }
       } catch {
@@ -113,8 +119,15 @@ function PaymentInner({
   const { status, details } = useSettlementStatus(settlementId, processing);
 
   useEffect(() => {
+    if (status === "completed") {
+      toast.success("Payment successful. Money is on the way to your friend.");
+      onDone();
+    }
     if (status === "payment_succeeded") {
-      toast.success("Payment successful. Settlement completed.");
+      toast.error(
+        "Your card was charged, but sending funds to your friend failed. Please contact support.",
+      );
+      setProcessing(false);
       onDone();
     }
     if (status === "payment_failed") {
@@ -144,6 +157,14 @@ function PaymentInner({
 
     setConfirming(false);
     setProcessing(true);
+
+    // Nudge server to update the settlement row immediately. The Stripe webhook can lag or
+    // fail if the endpoint URL/signing secret on Vercel does not match Stripe Dashboard.
+    void fetch(`/api/settlements/${settlementId}/finalize`, { method: "POST" }).catch(
+      () => {
+        /* polling still applies when webhook succeeds later */
+      },
+    );
   }
 
   return (
@@ -197,12 +218,15 @@ export function FriendSettlementActions({
   friendName,
   currency,
   amount,
+  creditorCanReceivePayout,
 }: {
   friendId: number;
   friendName: string;
   currency: string;
   /** Signed amount from Splitwise: positive => they owe you; negative => you owe them. */
   amount: number;
+  /** Creditor has Stripe Connect saved (Splitwise id match). */
+  creditorCanReceivePayout: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [feeBearer, setFeeBearer] = useState<FeeBearer>("sender");
@@ -301,6 +325,13 @@ export function FriendSettlementActions({
             </DialogDescription>
           </DialogHeader>
 
+          {!creditorCanReceivePayout ? (
+            <div className="rounded-md border-2 border-border bg-[hsl(var(--secondary))] p-3 text-sm font-semibold text-foreground shadow-[4px_4px_0_0_hsl(var(--border))]">
+              Ask your friend to connect their bank to receive payment. They need a Split Settle
+              account, Splitwise connected, and bank onboarding in Stripe.
+            </div>
+          ) : null}
+
           {currency !== "USD" ? (
             <div className="rounded-md border-2 border-border bg-[hsl(var(--secondary))] p-3 text-sm font-semibold text-foreground shadow-[4px_4px_0_0_hsl(var(--border))]">
               This balance is in {currency}. Settlements currently support USD only.
@@ -370,7 +401,9 @@ export function FriendSettlementActions({
                 <Button
                   type="button"
                   onClick={createSettlement}
-                  disabled={creating || !canSettle || !stripePromise}
+                  disabled={
+                    creating || !canSettle || !stripePromise || !creditorCanReceivePayout
+                  }
                   className="h-11 w-full sm:w-auto"
                 >
                   {creating ? "Starting…" : "Confirm & Pay"}

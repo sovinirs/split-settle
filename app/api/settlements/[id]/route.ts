@@ -21,7 +21,9 @@ export async function GET(
 
   const { data, error } = await supabase
     .from("settlements")
-    .select("status,total_charged,payout_amount,base_amount,fee_amount,fee_bearer")
+    .select(
+      "status,payout_status,total_charged,payout_amount,base_amount,fee_amount,fee_bearer",
+    )
     .eq("id", id)
     .maybeSingle();
 

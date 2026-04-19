@@ -91,6 +91,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const { data: creditorReady, error: creditorRpcErr } = await supabase.rpc(
+    "creditor_has_stripe_connect",
+    { p_creditor_splitwise_id: creditorId },
+  );
+
+  if (creditorRpcErr) {
+    return NextResponse.json({ error: creditorRpcErr.message }, { status: 500 });
+  }
+
+  if (!creditorReady) {
+    return NextResponse.json(
+      {
+        error:
+          "Ask your friend to connect their bank to receive payment.",
+      },
+      { status: 400 },
+    );
+  }
+
   const stripe = getStripe();
 
   // 1) Create settlement row first (status initiated).

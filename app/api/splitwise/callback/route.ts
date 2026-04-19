@@ -1,5 +1,5 @@
-import { exchangeAuthorizationCode } from "@/lib/splitwise/api";
-import { appOrigin, splitwiseCallbackUrl } from "@/lib/splitwise/config";
+import { exchangeAuthorizationCode, fetchSplitwiseCurrentUser } from "@/lib/splitwise/api";
+import { splitwiseCallbackUrl } from "@/lib/splitwise/config";
 import { createRouteClient } from "@/lib/supabase/route";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
@@ -66,6 +66,20 @@ export async function GET(request: NextRequest) {
           base,
         ),
       );
+    }
+
+    try {
+      const { user: swUser } = await fetchSplitwiseCurrentUser(tokens.access_token);
+      await supabase.from("profiles").upsert(
+        {
+          id: user.id,
+          email: user.email ?? null,
+          splitwise_user_id: String(swUser.id),
+        },
+        { onConflict: "id" },
+      );
+    } catch {
+      // Non-fatal: settlement routing can backfill from dashboard later.
     }
   } catch (e) {
     const msg = e instanceof Error ? e.message : "token_failed";

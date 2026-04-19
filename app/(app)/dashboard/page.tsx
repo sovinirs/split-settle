@@ -19,6 +19,7 @@ import {
   totalsByCurrency,
 } from "@/lib/splitwise/balances";
 import { FriendSettlementActions } from "@/components/settlements/friend-settlement-actions";
+import { ConnectBankBanner } from "@/components/stripe/connect-bank-banner";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -101,6 +102,14 @@ export default async function DashboardPage({ searchParams }: PageProps) {
     .eq("user_id", user.id)
     .maybeSingle();
 
+  const { data: profileRow } = await supabase
+    .from("profiles")
+    .select("stripe_account_id")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const hasStripeConnectAccount = Boolean(profileRow?.stripe_account_id);
+
   let friends: SplitwiseFriend[] = [];
   let defaultCurrency = "USD";
   let totals: ReturnType<typeof totalsByCurrency> = [];
@@ -115,9 +124,40 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       defaultCurrency = swUser.default_currency || "USD";
       friends = list ?? [];
       totals = totalsByCurrency(friends);
+
+      await supabase.from("profiles").upsert(
+        {
+          id: user.id,
+          email: user.email ?? null,
+          splitwise_user_id: String(swUser.id),
+        },
+        { onConflict: "id" },
+      );
     } catch (e) {
       loadError = e instanceof Error ? e.message : "Could not load Splitwise.";
     }
+  }
+
+  const youOweFriendIds = friends
+    .filter((f) => {
+      const line = primaryBalanceLine(f, defaultCurrency);
+      return line !== null && line.amount < 0;
+    })
+    .map((f) => String(f.id));
+
+  let creditorPayoutByFriendId: Record<string, boolean> = {};
+  if (youOweFriendIds.length > 0) {
+    const { data: payoutRows } = await supabase.rpc("creditors_payout_ready", {
+      p_splitwise_ids: youOweFriendIds,
+    });
+    creditorPayoutByFriendId = Object.fromEntries(
+      (payoutRows ?? []).map(
+        (r: { splitwise_user_id: string; has_connect: boolean }) => [
+          r.splitwise_user_id,
+          r.has_connect,
+        ],
+      ),
+    );
   }
 
   const primaryTotals =
@@ -149,6 +189,8 @@ export default async function DashboardPage({ searchParams }: PageProps) {
           Splitwise: {splitwiseError}
         </p>
       ) : null}
+
+      <ConnectBankBanner hasStripeAccount={hasStripeConnectAccount} />
 
       {!cred?.access_token ? (
         <Card className="rounded-md border-border">
@@ -327,6 +369,9 @@ export default async function DashboardPage({ searchParams }: PageProps) {
                                 friendName={name}
                                 currency={line.currency}
                                 amount={line.amount}
+                                creditorCanReceivePayout={
+                                  creditorPayoutByFriendId[String(f.id)] ?? false
+                                }
                               />
                             </div>
                           ) : (
